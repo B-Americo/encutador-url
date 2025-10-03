@@ -1,0 +1,13 @@
+Encurtador de URL
+
+- Enviar um link e retorna uma url curta.
+- quantos clicks o link teve.
+- tempo de expiração dos links.
+
+
+
+Ferramentas
+
+- docker
+- postgres
+- traefik

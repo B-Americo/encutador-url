@@ -1,0 +1,66 @@
+services:
+  # NOVO SERVIÇO: TRAEFIK
+  traefik:
+    image: traefik:v3.0 # Usando a versão 3.0 do Traefik
+    container_name: traefik
+    command:
+      - "--api.dashboard=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+    ports:
+      - "80:80"     # Porta para o tráfego web (sua aplicação)
+      - "8080:8080" # Porta para o dashboard do Traefik
+    volumes:
+      # Monta o "socket" do Docker para que o Traefik possa ouvir eventos dos containers
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - traefik_net # Conecta à nossa rede customizada
+
+  # SERVIÇO DA APLICAÇÃO ATUALIZADO
+  app:
+    build: .
+    container_name: encurtador-url-app
+    restart: always
+    # REMOVIDO: A linha 'ports' foi removida. O Traefik agora gerencia o acesso.
+    # ports:
+    #   - '3000:3000'
+    environment:
+      DATABASE_URL: mysql://root:${DB_PASSWORD}@db:3306/${DB_DATABASE}
+    depends_on:
+      - db
+    networks:
+      - traefik_net # Conecta à mesma rede do Traefik
+    labels:
+      # === LABELS DO TRAEFIK ===
+      - "traefik.enable=true"
+      # Define um "roteador" chamado 'app' que vai ouvir na porta 80 ('web')
+      - "traefik.http.routers.app.entrypoints=web"
+      # Regra de roteamento: Direciona o tráfego se o host for 'encurtador.localhost'
+      - "traefik.http.routers.app.rule=Host(`encurtador.localhost`)"
+      # Diz ao Traefik que o serviço 'app' está ouvindo na porta 3000 internamente
+      - "traefik.http.services.app.loadbalancer.server.port=3000"
+
+  # SERVIÇO DO BANCO DE DADOS ATUALIZADO
+  db:
+    image: mariadb:11-jammy
+    container_name: encurtador-url-db
+    restart: always
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD}
+      MARIADB_DATABASE: ${DB_DATABASE}
+    # Mantemos esta porta para que o `prisma migrate` continue funcionando da sua máquina
+    ports:
+      - '3309:3306'
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - traefik_net # Conecta à mesma rede para que o 'app' possa acessá-lo
+
+# NOVA SEÇÃO: DEFINIÇÃO DA REDE
+networks:
+  traefik_net:
+    driver: bridge
+    
+volumes:
+  mysql_data:

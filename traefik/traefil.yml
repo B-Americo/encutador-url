@@ -1,0 +1,17 @@
+# traefik/traefik.yml
+
+# Habilita o dashboard do Traefik para visualização
+api:
+  dashboard: true
+  insecure: true # CUIDADO: Habilita o dashboard sem senha, apenas para ambiente local
+
+# Define os "pontos de entrada" para o tráfego
+entryPoints:
+  web:
+    address: ":80" # Ponto de entrada para tráfego HTTP na porta 80
+
+# Configura como o Traefik vai descobrir outros serviços (providers)
+providers:
+  docker:
+    endpoint: "unix:///var/run/docker.sock" # Ouve eventos do Docker
+    exposedByDefault: false # Mais seguro, exige que cada container seja habilitado explicitamente
